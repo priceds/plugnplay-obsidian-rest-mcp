@@ -1,5 +1,38 @@
 import { App, Modal, Setting, requireApiVersion } from 'obsidian';
 
+export class ScriptTokenDialog extends Modal {
+  private timer?: number;
+
+  constructor(
+    app: App,
+    private token: string,
+  ) {
+    super(app);
+  }
+
+  onOpen() {
+    this.setTitle('New script token');
+    this.contentEl.createEl('p', {
+      text: 'Copy the selected token with Ctrl+C or Cmd+C. It disappears in 60 seconds. Keep it private.',
+    });
+    const field = this.contentEl.createEl('input', {
+      cls: 'pnp-token',
+      attr: { 'aria-label': 'Script token', autocomplete: 'off', spellcheck: 'false' },
+    });
+    field.readOnly = true;
+    field.value = this.token;
+    field.focus();
+    field.select();
+    this.timer = this.contentEl.win.setTimeout(() => this.close(), 60000);
+  }
+
+  onClose() {
+    this.contentEl.win.clearTimeout(this.timer);
+    this.token = '';
+    this.contentEl.empty();
+  }
+}
+
 export class ApprovalDialog extends Modal {
   private accepted = false;
   private timer?: number;

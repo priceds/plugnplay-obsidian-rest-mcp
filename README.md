@@ -151,7 +151,7 @@ Give a local coding assistant access to the checkout, then paste this prompt wit
 1. Create `Connection test.md` in the test vault. Type a phrase that only you know.
 2. Ask the assistant, “Use only PlugNPlay to read Connection test.md. What phrase did I write?”
 3. Confirm the tool call and the phrase. Ask it to create `Trial.md`. The first attempt should be denied.
-4. In **Settings → PlugNPlay REST API and MCP**, choose a folder and turn on **Allow changes** only if needed. Retry, then use **Undo last change**.
+4. In **Settings → PlugNPlay REST API and MCP**, enter an existing folder path, select **Apply** and turn on **Allow changes** only if needed. Retry inside that folder, then use **Undo last change**.
 
 > [!TIP]
 > If pairing fails, confirm that the right vault is open, the plugin is enabled, and no other vault uses port 27491. After a revoked token is rejected, restart the client again to pair. Cached credentials live under `%LOCALAPPDATA%\.plugnplay-rest-mcp` on Windows or `~/.plugnplay-rest-mcp` on macOS and Linux. Keep them private.
@@ -159,7 +159,7 @@ Give a local coding assistant access to the checkout, then paste this prompt wit
 <a id="rest"></a>
 ## 🛠️ Use the REST API
 
-In plugin settings, select **Create and copy**. Store the bearer token securely in your current process as `PNP_TOKEN`. Never paste a real key into a commit, issue or AI prompt.
+In plugin settings, select **Create token**. Copy the selected token manually with Ctrl+C or Cmd+C. The dialog closes after 60 seconds. Store the bearer token securely in your current process as `PNP_TOKEN`. Never paste a real key into a commit, issue or AI prompt.
 
 **PowerShell**
 
@@ -174,6 +174,19 @@ curl --fail -H "Authorization: Bearer $PNP_TOKEN" http://127.0.0.1:27491/vault
 ```
 
 See [OpenAPI](openapi.json) for JSON tool routes. The MCP endpoint is `/mcp`. The REST aliases provide partial compatibility with other note APIs.
+
+## 🛡️ Permissions and build provenance
+
+- **Filesystem metadata.** The desktop plugin uses Node to resolve paths and inspect link metadata before access. These checks reject symlinks, junctions, hard-linked files and paths outside the vault. Obsidian's APIs handle note contents and changes.
+- **Vault access.** Search and listing start in the allowed folder or a requested subfolder. A whole-vault grant allows traversal from the root. Link operations consult Obsidian's vault-wide metadata and filter results by permission. Set a folder in settings before using sensitive data.
+- **Clipboard.** The plugin displays a script key once for manual copying. It does not read or write the clipboard. Closing the dialog does not expire the key. Revoke it in settings.
+
+GitHub Actions builds and attests the plugin files after the platform checks pass on a push. For releases made with this workflow, download the individual assets and use the [GitHub CLI](https://cli.github.com/) to verify them against the release tag. Replace `X.Y.Z` with the exact version. The original 0.1.0 release predates this workflow.
+
+```sh
+gh attestation verify main.js --repo priceds/plugnplay-obsidian-rest-mcp --source-ref refs/tags/X.Y.Z
+gh attestation verify styles.css --repo priceds/plugnplay-obsidian-rest-mcp --source-ref refs/tags/X.Y.Z
+```
 
 <a id="contribute"></a>
 ## 🤝 Contribute

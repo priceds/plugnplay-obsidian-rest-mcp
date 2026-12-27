@@ -1,13 +1,7 @@
-import {
-  App,
-  Notice,
-  PluginSettingTab,
-  Setting,
-  TFolder,
-  requireApiVersion,
-} from 'obsidian';
+import { App, Notice, PluginSettingTab, Setting, requireApiVersion } from 'obsidian';
 import type PlugNPlay from '../main';
 import type { Grant } from '../connections';
+import { ScriptTokenDialog } from './dialogs';
 
 interface Row {
   name: string;
@@ -37,7 +31,7 @@ export class AccessPanel extends PluginSettingTab {
       },
       {
         name: 'Script access',
-        desc: 'Copy a new read-only bearer token. Keep it private.',
+        desc: 'Show a new read-only bearer token once. Copy it manually.',
         render: this.scriptButton.bind(this),
       },
     ];
@@ -83,18 +77,17 @@ export class AccessPanel extends PluginSettingTab {
 
   private scriptButton(row: Setting) {
     row.addButton((button) => {
-      button.setButtonText('Create and copy');
-      button.onClick(() => this.copyToken());
+      button.setButtonText('Create token');
+      button.onClick(() => this.showToken());
     });
   }
 
-  private async copyToken() {
+  private async showToken() {
     try {
       const token = await this.owner.pair('Script');
-      await navigator.clipboard.writeText(token);
-      new Notice('Token copied. Clear the clipboard after use.');
+      new ScriptTokenDialog(this.app, token).open();
     } catch {
-      new Notice('Token creation or copy failed. Check connections before retrying.');
+      new Notice('Token creation cancelled or unavailable.');
     }
   }
 
@@ -109,7 +102,8 @@ export class AccessPanel extends PluginSettingTab {
       },
       {
         name: 'Allowed folder for ' + label,
-        render: (row) => this.folderMenu(row, client),
+        desc: 'Enter an existing folder path or / for the entire vault. Select Apply to save.',
+        render: (row) => this.folderControls(row, client),
       },
       {
         name: 'Allow changes for ' + label,
@@ -149,24 +143,30 @@ export class AccessPanel extends PluginSettingTab {
     }
   }
 
-  private folderMenu(row: Setting, client: Grant) {
-    const vault = this.app.vault;
-    row.addDropdown((menu) => {
-      menu.addOption('', 'Entire vault');
-      for (const entry of vault.getAllLoadedFiles()) {
-        if (entry instanceof TFolder && !entry.isRoot()) {
-          menu.addOption(entry.path, entry.path);
-        }
-      }
-      if (client.folder && !vault.getFolderByPath(client.folder)) {
-        menu.addOption(client.folder, 'Missing folder (blocked)');
-      }
-      menu.setValue(client.folder);
-      menu.onChange(async (value) => {
-        client.folder = value;
-        await this.owner.connections.save();
+  private folderControls(row: Setting, client: Grant) {
+    let path = client.folder || '/';
+    row.addText((input) => {
+      input.setValue(path);
+      input.onChange((value) => {
+        path = value;
       });
     });
+    row.addButton((button) => {
+      button.setButtonText('Apply');
+      button.onClick(() => this.saveFolder(client, path));
+    });
+  }
+
+  private async saveFolder(client: Grant, path: string) {
+    const folder = this.app.vault.getFolderByPath(path);
+    if (path !== '/' && (!path || !folder || folder.path !== path)) {
+      new Notice('Enter an existing vault folder path.');
+      return;
+    }
+    client.folder = path === '/' ? '' : path;
+    await this.owner.connections.save();
+    this.refreshConnections();
+    new Notice('Folder permission saved.');
   }
 
   private async undo(client: Grant) {

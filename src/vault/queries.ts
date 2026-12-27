@@ -25,37 +25,58 @@ function noteTags(access: VaultAccess, file: TFile) {
   return [...tags];
 }
 
-function* visibleFiles<T extends { path: string }>(
-  access: VaultAccess,
-  entries: T[],
-  folder?: string,
-) {
-  if (folder) {
-    access.requirePath(folder);
+function queryRoot(access: VaultAccess, requested?: string) {
+  const folder = requested ?? access.client.folder;
+  if (!folder) {
+    return access.app.vault.getRoot();
   }
-  for (const entry of entries) {
-    if (folder && !entry.path.startsWith(folder + '/')) {
-      continue;
+  access.requirePath(folder);
+  const root = access.app.vault.getFolderByPath(folder);
+  if (!root || root.path !== folder) {
+    throw new Error('The requested folder is unavailable');
+  }
+  return root;
+}
+
+// Traverse only the permitted subtree. Stop as soon as the caller has enough results.
+function* visibleEntries(access: VaultAccess, folder?: string) {
+  const vault = access.app.vault;
+  const pending = [queryRoot(access, folder)];
+  for (const parent of pending) {
+    for (const child of parent.children) {
+      if (!access.allows(child.path)) {
+        continue;
+      }
+      const directory = vault.getFolderByPath(child.path);
+      if (directory) {
+        pending.push(directory);
+        yield directory;
+      } else if (child.path.toLowerCase().endsWith('.md')) {
+        yield access.file(child.path);
+      }
     }
-    if (access.allows(entry.path)) {
+  }
+}
+
+function* visibleNotes(access: VaultAccess, folder?: string) {
+  for (const entry of visibleEntries(access, folder)) {
+    if ('extension' in entry) {
       yield entry;
     }
   }
 }
 
 function* listValues(access: VaultAccess, args: Input<'list'>) {
-  const vault = access.app.vault;
-  if (args.kind === 'folders') {
-    const folders = visibleFiles(access, vault.getAllFolders(false), args.folder);
-    for (const folder of folders) {
-      yield folder.path;
+  for (const entry of visibleEntries(access, args.folder)) {
+    if ('children' in entry) {
+      if (args.kind === 'folders') {
+        yield entry.path;
+      }
+      continue;
     }
-    return;
-  }
-  for (const entry of visibleFiles(access, vault.getMarkdownFiles(), args.folder)) {
     if (args.kind === 'tags') {
       yield* noteTags(access, entry);
-    } else {
+    } else if (args.kind !== 'folders') {
       yield entry.path;
     }
   }
@@ -77,8 +98,7 @@ export async function search(access: VaultAccess, args: Input<'search'>) {
   const query = args.query.toLowerCase();
   const requiredTags = (args.tags ?? []).map(normalizeTag);
   const matches = [];
-  const notes = access.app.vault.getMarkdownFiles();
-  for (const file of visibleFiles(access, notes, args.folder)) {
+  for (const file of visibleNotes(access, args.folder)) {
     const content = await access.app.vault.cachedRead(file);
     if (content.length > noteLimit) {
       continue;

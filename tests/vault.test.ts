@@ -36,9 +36,8 @@ class VaultFixture {
     const vault = {
       getAbstractFileByPath: (path: string) => this.files.get(path) ?? null,
       getFileByPath: (path: string) => this.files.get(path) ?? null,
-      getMarkdownFiles: () =>
-        [...this.files.values()].filter((file) => file.extension === 'md'),
-      getAllFolders: () => [],
+      getRoot: () => this.folder(''),
+      getFolderByPath: (path: string) => this.folder(path),
       read: async (file: FakeFile) => this.readContent(file),
       cachedRead: async (file: FakeFile) => this.readContent(file),
       create: async (path: string, content: string) => {
@@ -111,6 +110,23 @@ class VaultFixture {
 
   service(approve: Approval = async () => true): VaultService {
     return new VaultService(this.app, approve, () => true);
+  }
+
+  private folder(path: string) {
+    const prefix = path ? path + '/' : '';
+    const children = new Map<string, { path: string }>();
+    for (const file of this.files.values()) {
+      if (!file.path.startsWith(prefix)) {
+        continue;
+      }
+      const name = file.path.slice(prefix.length).split('/')[0];
+      const child = prefix + name;
+      children.set(child, this.files.get(child) ?? { path: child });
+    }
+    if (path && !children.size) {
+      return null;
+    }
+    return { path, children: [...children.values()] };
   }
 
   private readContent(file: FakeFile): string {
@@ -432,4 +448,32 @@ test('listing tags ignores non-text frontmatter entries and limits unique result
     .service()
     .call(fixture.approvedClient, 'list', { kind: 'tags', limit: 2 });
   assert.deepEqual(tags, ['#garden', '#work']);
+});
+
+test('restricted search visits only the granted subtree and excludes attachments', async () => {
+  const fixture = new VaultFixture({
+    'team/sub/Plan.md': 'sample',
+    'team/sub/data.bin': 'sample',
+    'private/Other.md': 'sample',
+  });
+  fixture.app.vault.getRoot = () => assert.fail('Parent vault must not be visited');
+  const service = fixture.service();
+  const client = fixture.approvedClient;
+  assert.deepEqual(await service.call(client, 'list', { kind: 'folders' }), ['team/sub']);
+  assert.deepEqual(await service.call(client, 'list', { folder: 'team/sub' }), [
+    'team/sub/Plan.md',
+  ]);
+  const hits = await service.call(client, 'search', { query: 'sample' });
+  assert.deepEqual(hits, [{ path: 'team/sub/Plan.md', excerpt: 'sample', tags: [] }]);
+  await assert.rejects(
+    service.call(client, 'list', { folder: 'team/missing' }),
+    /unavailable/,
+  );
+});
+
+test('whole-vault listing includes root notes and descendants', async () => {
+  const fixture = new VaultFixture({ 'A.md': 'first', 'folder/B.md': 'second' });
+  const client = { ...fixture.approvedClient, folder: '' };
+  const paths = await fixture.service().call(client, 'list', {});
+  assert.deepEqual(paths, ['A.md', 'folder/B.md']);
 });

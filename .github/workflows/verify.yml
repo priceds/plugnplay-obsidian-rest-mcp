@@ -36,3 +36,43 @@ jobs:
           mkdir -p 'Demo Vault/.obsidian'
           sh install.sh 'Demo Vault' --built
           sh install.sh 'Demo Vault' --built --update
+      - name: Check release tag against the manifest
+        if: runner.os == 'Linux' && github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "$(node -p "require('./manifest.json').version")"
+      - name: Save the exact plugin build
+        if: runner.os == 'Linux' && github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: obsidian-plugin
+          if-no-files-found: error
+          path: |
+            main.js
+            styles.css
+            manifest.json
+            THIRD-PARTY-NOTICES.txt
+
+  provenance:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: obsidian-plugin
+      - name: Verify expected files exist
+        run: |
+          for file in main.js styles.css manifest.json THIRD-PARTY-NOTICES.txt; do
+            test -s "$file"
+          done
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            main.js
+            styles.css
+            manifest.json
+            THIRD-PARTY-NOTICES.txt
