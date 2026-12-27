@@ -35,6 +35,7 @@ class VaultFixture {
     }
     const vault = {
       getAbstractFileByPath: (path: string) => this.files.get(path) ?? null,
+      getFileByPath: (path: string) => this.files.get(path) ?? null,
       getMarkdownFiles: () =>
         [...this.files.values()].filter((file) => file.extension === 'md'),
       getAllFolders: () => [],
@@ -71,10 +72,11 @@ class VaultFixture {
           release();
         }
       },
-      trash: async (file: FakeFile) => {
+      trashFile: async (file: FakeFile) => {
         this.files.delete(file.path);
         this.contents.delete(file.path);
         this.writeCount++;
+        return true;
       },
       rename: async (file: FakeFile, destination: string) => {
         if (this.files.has(destination)) {
@@ -99,7 +101,7 @@ class VaultFixture {
           return fixture.links;
         },
       },
-      fileManager: { renameFile: vault.rename },
+      fileManager: { renameFile: vault.rename, trashFile: vault.trashFile },
       workspace: {
         getActiveFile: () => null,
         getLeaf: () => ({ openFile: async () => {} }),
@@ -383,4 +385,51 @@ test('rename cannot update backlinks outside the client folder', async () => {
   });
   await assert.rejects(change, /outside the allowed folder/);
   assert.equal(fixture.writeCount, 0);
+});
+
+test('a failed trash request leaves the note intact and creates no undo entry', async () => {
+  const path = 'team/Keep.md';
+  const fixture = new VaultFixture({ [path]: 'keep' });
+  fixture.app.fileManager.trashFile = async () => false;
+  const service = fixture.service();
+  const result = service.call(fixture.approvedClient, 'delete', {
+    path,
+    version: versionOf('keep'),
+  });
+  await assert.rejects(result, /did not move/);
+  assert.equal(fixture.contents.get(path), 'keep');
+  await assert.rejects(
+    service.call(fixture.approvedClient, 'undo', {}),
+    /Nothing to undo/,
+  );
+});
+
+test('approved trash and undo restore the same content', async () => {
+  const path = 'team/Restore.md';
+  const fixture = new VaultFixture({ [path]: 'restore' });
+  const service = fixture.service();
+  await service.call(fixture.approvedClient, 'delete', {
+    path,
+    version: versionOf('restore'),
+  });
+  assert.equal(fixture.contents.has(path), false);
+  await service.call(fixture.approvedClient, 'undo', {});
+  assert.equal(fixture.contents.get(path), 'restore');
+});
+
+test('listing tags ignores non-text frontmatter entries and limits unique results', async () => {
+  const fixture = new VaultFixture({ 'team/Tags.md': 'sample' });
+  fixture.app.metadataCache.getFileCache = () => ({
+    frontmatter: {
+      tags: ['work', false, 'work', null, 'garden'],
+      position: {
+        start: { line: 0, col: 0, offset: 0 },
+        end: { line: 0, col: 0, offset: 0 },
+      },
+    },
+  });
+  const tags = await fixture
+    .service()
+    .call(fixture.approvedClient, 'list', { kind: 'tags', limit: 2 });
+  assert.deepEqual(tags, ['#garden', '#work']);
 });

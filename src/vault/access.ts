@@ -1,4 +1,4 @@
-import type { App, TFile } from 'obsidian';
+import type { App } from 'obsidian';
 import type { Client } from '../types';
 import { noteLimit } from './schemas';
 
@@ -43,17 +43,11 @@ export class VaultAccess {
 
   file(path: string) {
     this.requirePath(path);
-    const file = this.app.vault.getAbstractFileByPath(path);
-    if (
-      !file ||
-      !('extension' in file) ||
-      typeof file.extension !== 'string' ||
-      file.extension.toLowerCase() !== 'md' ||
-      file.path !== path
-    ) {
+    const file = this.app.vault.getFileByPath(path);
+    if (!file || file.extension.toLowerCase() !== 'md' || file.path !== path) {
       throw new Error('Markdown note not found');
     }
-    return file as TFile;
+    return file;
   }
 
   destination(path: string) {

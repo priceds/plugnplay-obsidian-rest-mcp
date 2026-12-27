@@ -102,7 +102,10 @@ export class Changes {
     await this.current(path, versionOf(content));
     this.access.requireWrite();
     const file = this.access.file(path);
-    await this.access.app.vault.trash(file, false);
+    const removed = await this.access.app.fileManager.trashFile(file);
+    if (!removed) {
+      throw new Error('Obsidian did not move the note to trash');
+    }
   }
 
   async remove({ path, version }: Input<'delete'>) {

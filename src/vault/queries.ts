@@ -15,8 +15,8 @@ function noteTags(access: VaultAccess, file: TFile) {
   for (const item of cache?.tags ?? []) {
     tags.add(item.tag);
   }
-  const property = cache?.frontmatter?.tags;
-  const values = Array.isArray(property) ? property : [property];
+  const property: unknown = cache?.frontmatter?.tags;
+  const values: unknown[] = Array.isArray(property) ? property : [property];
   for (const tag of values) {
     if (typeof tag === 'string') {
       tags.add(normalizeTag(tag));
@@ -25,12 +25,14 @@ function noteTags(access: VaultAccess, file: TFile) {
   return [...tags];
 }
 
-function* visibleFiles(access: VaultAccess, folder?: string, foldersOnly = false) {
+function* visibleFiles<T extends { path: string }>(
+  access: VaultAccess,
+  entries: T[],
+  folder?: string,
+) {
   if (folder) {
     access.requirePath(folder);
   }
-  const vault = access.app.vault;
-  const entries = foldersOnly ? vault.getAllFolders(false) : vault.getMarkdownFiles();
   for (const entry of entries) {
     if (folder && !entry.path.startsWith(folder + '/')) {
       continue;
@@ -41,30 +43,42 @@ function* visibleFiles(access: VaultAccess, folder?: string, foldersOnly = false
   }
 }
 
+function* listValues(access: VaultAccess, args: Input<'list'>) {
+  const vault = access.app.vault;
+  if (args.kind === 'folders') {
+    const folders = visibleFiles(access, vault.getAllFolders(false), args.folder);
+    for (const folder of folders) {
+      yield folder.path;
+    }
+    return;
+  }
+  for (const entry of visibleFiles(access, vault.getMarkdownFiles(), args.folder)) {
+    if (args.kind === 'tags') {
+      yield* noteTags(access, entry);
+    } else {
+      yield entry.path;
+    }
+  }
+}
+
 export function list(access: VaultAccess, args: Input<'list'>) {
   const results = new Set<string>();
   const limit = args.limit ?? 100;
-  for (const entry of visibleFiles(access, args.folder, args.kind === 'folders')) {
-    if (args.kind === 'tags') {
-      for (const tag of noteTags(access, entry as TFile)) {
-        results.add(tag);
-      }
-    } else {
-      results.add(entry.path);
-    }
+  for (const value of listValues(access, args)) {
+    results.add(value);
     if (results.size >= limit) {
       break;
     }
   }
-  return [...results].sort().slice(0, limit);
+  return [...results].sort();
 }
 
 export async function search(access: VaultAccess, args: Input<'search'>) {
   const query = args.query.toLowerCase();
   const requiredTags = (args.tags ?? []).map(normalizeTag);
   const matches = [];
-  for (const entry of visibleFiles(access, args.folder)) {
-    const file = entry as TFile;
+  const notes = access.app.vault.getMarkdownFiles();
+  for (const file of visibleFiles(access, notes, args.folder)) {
     const content = await access.app.vault.cachedRead(file);
     if (content.length > noteLimit) {
       continue;

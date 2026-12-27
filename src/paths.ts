@@ -2,9 +2,14 @@ import { lstatSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const reservedDevice = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(\.|$)/i;
-const invalidCharacters = /[<>:"\\|?*\x00-\x1f]/;
+const invalidCharacters = /[<>:"\\|?*]/;
 
 function validSegment(name: string, configDir: string) {
+  for (const character of name) {
+    if (character.charCodeAt(0) < 32) {
+      return false;
+    }
+  }
   if (!name || name.startsWith('.') || name.endsWith('.') || name.endsWith(' ')) {
     return false;
   }
@@ -28,7 +33,7 @@ function checkEntry(path: string, allowMissing: boolean) {
 }
 
 // Only a new note may be missing. Inspect each existing parent for junctions.
-export function safePath(root: string, relative: string, configDir = '.obsidian') {
+export function safePath(root: string, relative: string, configDir: string) {
   let current: string;
   try {
     current = realpathSync.native(root);

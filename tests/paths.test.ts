@@ -24,10 +24,12 @@ test('reject escapes, private directories, alternate streams, junctions and devi
     'escape/new.md',
     'escape/vault/Public/ok.md',
     'config/private.md',
+    'Public/bad\u001fname.md',
+    'Public/bad\u0000name.md',
   ]) {
     assert.equal(safePath(root, path, 'config'), false, path);
   }
   for (const path of ['Public/ok.md', 'Public/new.md']) {
-    assert.equal(safePath(root, path), true, path);
+    assert.equal(safePath(root, path, 'config'), true, path);
   }
 });

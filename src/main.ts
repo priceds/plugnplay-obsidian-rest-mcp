@@ -1,5 +1,5 @@
 import { Notice, Plugin, type FileSystemAdapter } from 'obsidian';
-import { Connections, type Grant } from './connections';
+import { Connections, loadGrants, type Grant } from './connections';
 import { safePath } from './paths';
 import { startServer } from './server';
 import type { Client } from './types';
@@ -16,9 +16,10 @@ export default class PlugNPlay extends Plugin {
   private panel!: AccessPanel;
 
   async onload() {
-    const saved = await this.loadData();
+    const saved: unknown = await this.loadData();
+    const clients = loadGrants(saved);
     this.active = true;
-    this.connections = new Connections(saved?.clients ?? [], this.persist.bind(this));
+    this.connections = new Connections(clients, this.persist.bind(this));
     this.panel = new AccessPanel(this.app, this);
     this.addSettingTab(this.panel);
     this.addCommand({
@@ -50,6 +51,7 @@ export default class PlugNPlay extends Plugin {
     server.on('error', this.showServerError.bind(this));
     server.on('listening', () => {
       this.online = true;
+      this.panel.refreshConnections();
       if (firstRun) {
         showConnections(this.app, true);
       }
@@ -62,6 +64,7 @@ export default class PlugNPlay extends Plugin {
 
   private showServerError() {
     this.online = false;
+    this.panel.refreshConnections();
     new Notice('PlugNPlay could not start. Check whether another vault uses port 27491.');
   }
 
@@ -90,7 +93,7 @@ export default class PlugNPlay extends Plugin {
   async pair(name: string) {
     const vault = this.app.vault.getName();
     const token = await this.connections.pair(name, vault, this.ask.bind(this));
-    this.panel.display();
+    this.panel.refreshConnections();
     return token;
   }
 

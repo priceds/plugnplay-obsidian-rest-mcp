@@ -1,6 +1,19 @@
-import { App, Notice, PluginSettingTab, Setting, TFolder } from 'obsidian';
+import {
+  App,
+  Notice,
+  PluginSettingTab,
+  Setting,
+  TFolder,
+  requireApiVersion,
+} from 'obsidian';
 import type PlugNPlay from '../main';
 import type { Grant } from '../connections';
+
+interface Row {
+  name: string;
+  desc?: string;
+  render: (setting: Setting) => void;
+}
 
 export class AccessPanel extends PluginSettingTab {
   constructor(
@@ -10,29 +23,69 @@ export class AccessPanel extends PluginSettingTab {
     super(app, owner);
   }
 
-  display() {
-    const panel = this.containerEl;
+  getSettingDefinitions(): Row[] {
     const connections = this.owner.connections;
-    panel.empty();
-    const online = this.owner.online;
-    panel.createEl('p', {
-      cls: online ? 'pnp-live' : 'pnp-state',
-      text: online ? 'Listening on http://127.0.0.1:27491' : 'Server offline',
+    const rows: Row[] = [
+      {
+        name: 'Local server',
+        desc: this.owner.online
+          ? 'Listening on http://127.0.0.1:27491'
+          : 'Server offline',
+        render: (row) => {
+          row.settingEl.addClass(this.owner.online ? 'pnp-live' : 'pnp-state');
+        },
+      },
+      {
+        name: 'Script access',
+        desc: 'Copy a new read-only bearer token. Keep it private.',
+        render: this.scriptButton.bind(this),
+      },
+    ];
+
+    for (const client of connections.clients) {
+      rows.push(...this.clientRows(client));
+    }
+
+    rows.push({
+      name: 'Recent changes this session',
+      desc: connections.log.join('\n') || 'No changes yet.',
+      render: (row) => {
+        row.descEl.addClass('pnp-history');
+      },
     });
-    const scripts = new Setting(panel);
-    scripts.setName('Script access');
-    scripts.setDesc('Copy a new read-only bearer token. Keep it private.');
-    scripts.addButton((button) => {
+    return rows;
+  }
+
+  refreshConnections() {
+    if (requireApiVersion('1.13.0')) {
+      this.update();
+    } else if (this.containerEl.isConnected) {
+      this.renderLegacy();
+    }
+  }
+
+  // Obsidian 1.8–1.12 calls this fallback instead of reading definitions.
+  display() {
+    this.renderLegacy();
+  }
+
+  private renderLegacy() {
+    this.containerEl.empty();
+    for (const definition of this.getSettingDefinitions()) {
+      const row = new Setting(this.containerEl);
+      row.setName(definition.name);
+      if (definition.desc) {
+        row.setDesc(definition.desc);
+      }
+      definition.render(row);
+    }
+  }
+
+  private scriptButton(row: Setting) {
+    row.addButton((button) => {
       button.setButtonText('Create and copy');
       button.onClick(() => this.copyToken());
     });
-    for (const client of connections.clients) {
-      this.showClient(client);
-    }
-    new Setting(panel).setName('Recent changes this session').setHeading();
-    for (const line of connections.log) {
-      panel.createDiv({ text: line });
-    }
   }
 
   private async copyToken() {
@@ -45,46 +98,60 @@ export class AccessPanel extends PluginSettingTab {
     }
   }
 
-  private showClient(client: Grant) {
-    const row = this.containerEl.createDiv({ cls: 'pnp-client' });
-    const connections = this.owner.connections;
-    const status = new Setting(row);
-    status.setName(client.name + ' · ' + client.id.slice(0, 6));
-    status.setDesc(
-      connections.seen.has(client.id)
-        ? 'Connected this session'
-        : 'Waiting for first call',
-    );
-    status.addButton((button) => {
+  private clientRows(client: Grant): Row[] {
+    const label = client.name + ' · ' + client.id.slice(0, 6);
+    const connected = this.owner.connections.seen.has(client.id);
+    return [
+      {
+        name: label,
+        desc: connected ? 'Connected this session' : 'Waiting for first call',
+        render: (row) => this.revokeButton(row, client),
+      },
+      {
+        name: 'Allowed folder for ' + label,
+        render: (row) => this.folderMenu(row, client),
+      },
+      {
+        name: 'Allow changes for ' + label,
+        render: (row) => this.writeControls(row, client),
+      },
+    ];
+  }
+
+  private revokeButton(row: Setting, client: Grant) {
+    row.settingEl.addClass('pnp-client');
+    row.addButton((button) => {
       button.setButtonText('Revoke');
-      button.setWarning();
+      if (requireApiVersion('1.13.0')) {
+        button.setDestructive();
+      }
       button.onClick(async () => {
-        await connections.revoke(client);
-        this.display();
+        await this.owner.connections.revoke(client);
+        this.refreshConnections();
       });
     });
-    this.showFolders(row, client);
-    const changes = new Setting(row).setName('Allow changes');
-    changes.addToggle((toggle) => {
+  }
+
+  private writeControls(row: Setting, client: Grant) {
+    row.addToggle((toggle) => {
       toggle.setValue(client.write);
       toggle.onChange(async (enabled) => {
         client.write = enabled;
-        await connections.save();
-        this.display();
+        await this.owner.connections.save();
+        this.refreshConnections();
       });
     });
     if (client.write) {
-      changes.addButton((button) => {
+      row.addButton((button) => {
         button.setButtonText('Undo last change');
         button.onClick(() => this.undo(client));
       });
     }
   }
 
-  private showFolders(row: HTMLElement, client: Grant) {
-    const folder = new Setting(row).setName('Allowed folder');
+  private folderMenu(row: Setting, client: Grant) {
     const vault = this.app.vault;
-    folder.addDropdown((menu) => {
+    row.addDropdown((menu) => {
       menu.addOption('', 'Entire vault');
       for (const entry of vault.getAllLoadedFiles()) {
         if (entry instanceof TFolder && !entry.isRoot()) {
@@ -105,7 +172,7 @@ export class AccessPanel extends PluginSettingTab {
   private async undo(client: Grant) {
     try {
       await this.owner.execute(client, 'undo', {});
-      this.display();
+      this.refreshConnections();
       new Notice('Change undone');
     } catch {
       new Notice('Undo unavailable, denied or note changed');

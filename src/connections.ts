@@ -1,9 +1,30 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import type { Client } from './types';
 import type { Approve } from './vault/changes';
 
 export interface Grant extends Client {
   digest: string;
+}
+
+const savedGrant = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  folder: z.string(),
+  write: z.boolean(),
+  commands: z.array(z.string()),
+});
+
+export function loadGrants(data: unknown): Grant[] {
+  if (data == null) {
+    return [];
+  }
+  const parsed = z.object({ clients: z.array(savedGrant) }).safeParse(data);
+  if (!parsed.success) {
+    throw new Error('Invalid saved connections. Server startup cancelled.');
+  }
+  return parsed.data.clients;
 }
 
 function digest(token: string) {

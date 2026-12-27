@@ -15,8 +15,7 @@ test(
     const path = 'Connection test.md';
     const note = { path, name: path, extension: 'md' };
     const vault = {
-      getAbstractFileByPath: (requestedPath: string) =>
-        requestedPath === path ? note : null,
+      getFileByPath: (requestedPath: string) => (requestedPath === path ? note : null),
       read: async () => readFileSync('tests/fixture.txt', 'utf8'),
     };
     const service = new VaultService(

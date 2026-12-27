@@ -42,8 +42,11 @@ export async function readJsonBody(request: IncomingMessage): Promise<unknown> {
 
   const chunks: Buffer[] = [];
   let totalBytes = 0;
-  for await (const chunk of request) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+  for await (const chunk of request as AsyncIterable<unknown>) {
+    if (!(chunk instanceof Uint8Array) && typeof chunk !== 'string') {
+      throw createHttpError('Invalid request body', 400);
+    }
+    const buffer = Buffer.from(chunk);
     totalBytes += buffer.length;
     if (totalBytes > MAX_BODY_BYTES) {
       throw createHttpError('Request body too large', 413);

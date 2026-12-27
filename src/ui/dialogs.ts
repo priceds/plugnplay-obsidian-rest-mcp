@@ -1,8 +1,8 @@
-import { App, Modal, Setting } from 'obsidian';
+import { App, Modal, Setting, requireApiVersion } from 'obsidian';
 
 export class ApprovalDialog extends Modal {
   private accepted = false;
-  private timer?: ReturnType<typeof setTimeout>;
+  private timer?: number;
 
   constructor(
     app: App,
@@ -23,10 +23,12 @@ export class ApprovalDialog extends Modal {
     });
     actions.addButton((button) => {
       button.setButtonText('Allow');
-      button.setWarning();
+      if (requireApiVersion('1.13.0')) {
+        button.setDestructive();
+      }
       button.onClick(() => this.allow());
     });
-    this.timer = setTimeout(() => this.close(), 90000);
+    this.timer = this.contentEl.win.setTimeout(() => this.close(), 90000);
   }
 
   private allow() {
@@ -35,7 +37,7 @@ export class ApprovalDialog extends Modal {
   }
 
   onClose() {
-    clearTimeout(this.timer);
+    this.contentEl.win.clearTimeout(this.timer);
     this.finish(this.accepted);
   }
 }

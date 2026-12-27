@@ -17,3 +17,7 @@
 .pnp-live {
   color: var(--text-success);
 }
+.pnp-history {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

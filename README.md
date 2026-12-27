@@ -1,8 +1,8 @@
+# PlugNPlay REST API and MCP
+
 <p align="center">
   <img src="assets/plugnplay.svg" width="100%" alt="PlugNPlay for Obsidian — local REST API and MCP server">
 </p>
-
-# PlugNPlay · Obsidian REST API and MCP server
 
 <p>
   <img alt="Status: preview" src="https://img.shields.io/badge/status-preview-f59e0b">
