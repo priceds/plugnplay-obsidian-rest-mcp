@@ -1,0 +1,33 @@
+{
+  "name": "plugnplay-rest-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:priceds/plugnplay-obsidian-rest-mcp",
+  "scripts": {
+    "supply-chain": "node scripts/supply-chain.mjs && npm audit && npm audit signatures",
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --target=node18 --external:obsidian --outfile=main.js",
+    "test": "tsx --test tests/*.test.ts",
+    "format": "prettier --write src scripts tests/*.ts bridge.cjs styles.css eslint.config.mjs",
+    "check": "prettier --check src scripts tests/*.ts bridge.cjs styles.css eslint.config.mjs && tsc --noEmit && npm run lint",
+    "postbuild": "tsx scripts/openapi.ts && npm run claude",
+    "claude": "tsx scripts/claude.ts",
+    "lint": "eslint src scripts tests bridge.cjs",
+    "pretest": "npm run claude"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@typescript-eslint/parser": "^8.77.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "fflate": "^0.8.4",
+    "obsidian": "^1.16.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

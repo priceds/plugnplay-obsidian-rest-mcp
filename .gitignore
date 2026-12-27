@@ -1,0 +1,24 @@
+# Local plans, audits and drafts
+*.md
+!README.md
+!AGENT.md
+
+# Generated artifacts and machine-local dependencies
+node_modules/
+dist/
+main.js
+coverage/
+*.log
+*.tsbuildinfo
+
+# Vaults, credentials and editor state
+TestVault/
+.obsidian/
+data.json
+*.token
+.env*
+.codex/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

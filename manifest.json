@@ -1,0 +1,9 @@
+{
+  "id": "plugnplay-rest-mcp",
+  "name": "PlugNPlay REST API and MCP",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "Connect AI assistants and scripts to a local MCP server and REST API. Search notes, limit folder access and undo edits.",
+  "author": "Sarvesh",
+  "isDesktopOnly": true
+}

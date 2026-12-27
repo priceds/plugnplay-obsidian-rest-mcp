@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="238" viewBox="0 0 1040 238" role="img" aria-labelledby="title desc">
+  <title id="title">PlugNPlay for Obsidian</title>
+  <desc id="desc">A Markdown note connects through a local server to REST and MCP clients.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".4">
+      <stop stop-color="#251450"/><stop offset="1" stop-color="#081e36"/>
+    </linearGradient>
+    <linearGradient id="glow">
+      <stop stop-color="#c4a3ff"/><stop offset="1" stop-color="#58eed2"/>
+    </linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.25" fill="#c8c5ff" opacity=".16"/>
+    </pattern>
+  </defs>
+  <rect width="1040" height="238" rx="24" fill="url(#night)"/>
+  <rect x="505" y="12" width="520" height="212" rx="22" fill="url(#grid)"/>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <text x="50" y="59" font-size="17" font-weight="bold" letter-spacing="4" fill="#c4a3ff">FOR OBSIDIAN</text>
+    <text x="46" y="136" font-size="78" font-weight="bold" letter-spacing="-3" fill="white">Plug<tspan fill="url(#glow)">N</tspan>Play</text>
+    <text x="50" y="186" font-size="24" fill="#d6deff">Local REST API + MCP server</text>
+    <g stroke="url(#glow)" stroke-width="4" fill="none">
+      <path d="M646 119 H710 C773 119 742 66 815 66 H849 M710 119 C773 119 742 173 815 173 H849"/>
+    </g>
+    <g stroke="#c4a3ff" stroke-width="4" stroke-linejoin="round">
+      <path d="M548 56 H618 L650 88 V182 H548Z" fill="#302564"/>
+      <path d="M618 56 V88 H650 M572 112 H624 M572 137 H610" fill="none"/>
+    </g>
+    <circle cx="710" cy="119" r="13" fill="#0d2242" stroke="#84e2ed" stroke-width="5"/>
+    <g font-size="24" font-weight="bold" text-anchor="middle">
+      <rect x="843" y="36" width="145" height="60" rx="16" fill="#61f0d2"/>
+      <text x="915" y="74" fill="#08363d">REST</text>
+      <rect x="843" y="143" width="145" height="60" rx="16" fill="#ffc281"/>
+      <text x="915" y="181" fill="#482240">MCP</text>
+    </g>
+  </g>
+</svg>
