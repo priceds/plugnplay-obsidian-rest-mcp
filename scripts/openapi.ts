@@ -21,7 +21,7 @@ for (const tool of tools) {
 
 const document = {
   openapi: '3.1.0',
-  info: { title: 'PlugNPlay local tool routes', version: '0.1.0' },
+  info: { title: 'PlugNPlay local tool routes', version: '0.1.1' },
   servers: [{ url: 'http://127.0.0.1:27491' }],
   components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
   security: [{ bearer: [] }],

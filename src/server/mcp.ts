@@ -118,7 +118,7 @@ function initializeResult(id: unknown): Record<string, unknown> {
     result: {
       protocolVersion: '2025-03-26',
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: 'plugnplay-rest-mcp', version: '0.1.0' },
+      serverInfo: { name: 'plugnplay-rest-mcp', version: '0.1.1' },
     },
   };
 }
